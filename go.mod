@@ -2,6 +2,8 @@ module github.com/Anastylosis/mediahash
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/corona10/goimagehash v1.1.0
 	golang.org/x/image v0.49.0

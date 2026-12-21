@@ -30,6 +30,9 @@ jobs:
       # package still compiles for each target.
       binary-name: mediahash
       main-package: .
+      # go.mod's toolchain line builds the other jobs; this one checks the
+      # older go line it promises importers.
+      min-go: true
       # videophash shells out to ffmpeg, so the pipeline's behavior varies by
       # OS in exactly the ways a pure library's would not; the ffmpeg-gated
       # tests run wherever the runner image ships the binaries and skip
