@@ -3,6 +3,7 @@ package oshash
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
@@ -195,5 +196,48 @@ func TestFromFile(t *testing.T) {
 func TestFromFile_Missing(t *testing.T) {
 	if _, err := FromFile(filepath.Join(t.TempDir(), "absent.mp4")); err == nil {
 		t.Error("FromFile(missing): want error, got nil")
+	}
+}
+
+func TestSum_SameAsCompute(t *testing.T) {
+	for _, size := range []int{9, 1000, 1001, 65535, 65536, 65537, 131072, 200001} {
+		data := make([]byte, size)
+		for i := range data {
+			data[i] = byte(i*7 + i/251)
+		}
+		want, err := referenceOSHash(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := FromBytes(data); err != nil || got != want {
+			t.Errorf("FromBytes of %d bytes = %s, %v, want %s", size, got, err, want)
+		}
+		n, err := ChunkLen(int64(size))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Sum(int64(size), data[:n], data[size-n:]); err != nil || got != want {
+			t.Errorf("Sum of %d bytes = %s, %v, want %s", size, got, err, want)
+		}
+		if _, err := Sum(int64(size), data[:n], data[size-n+1:]); err == nil {
+			t.Errorf("size %d: a short tail is accepted", size)
+		}
+	}
+	if _, err := FromBytes(make([]byte, 8)); !errors.Is(err, ErrTooSmall) {
+		t.Errorf("8 bytes: %v", err)
+	}
+	if _, err := Sum(8, nil, nil); !errors.Is(err, ErrTooSmall) {
+		t.Errorf("Sum of 8 bytes: %v", err)
+	}
+}
+
+func TestParse(t *testing.T) {
+	if got, err := Parse("00AB34567890cdef"); err != nil || got != "00ab34567890cdef" {
+		t.Error(got, err)
+	}
+	for _, bad := range []string{"", "ab34567890cdef", "00ab34567890cdeg", "00ab34567890cdef00"} {
+		if got, err := Parse(bad); err == nil {
+			t.Errorf("Parse(%q) = %q", bad, got)
+		}
 	}
 }
