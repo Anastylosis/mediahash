@@ -1,17 +1,22 @@
 package videophash
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
-	"os/exec"
 	"strconv"
-	"strings"
+
+	"github.com/Anastylosis/mediahash/internal/ff"
 )
 
-// ProbeError reports an ffprobe invocation or parse failure.
+// ErrNoDuration means the container does not say how long the video is, or says
+// zero. Stash takes that for 0 and stores a hash of the first frame 25 times
+// over; Generate with a duration of 0 gives the same.
+var ErrNoDuration = errors.New("the file gives no duration")
+
+// ProbeError reports what went wrong with ffprobe.
 type ProbeError struct {
 	Path string
 	Err  error
@@ -23,41 +28,32 @@ func (e *ProbeError) Error() string {
 
 func (e *ProbeError) Unwrap() error { return e.Err }
 
-// Duration returns the video's duration the way Stash records it: ffprobe's
-// container-level format.duration, parsed as float64 and rounded to two
-// decimals (Stash's ffprobe wrapper rounds FileDuration exactly so, and its
-// scanner stores that rounded value on the file the phash sampler reads).
-// Generate must be fed this value — a stream duration or an unrounded probe
-// shifts every sample time and yields a different hash.
+// Duration is Hasher.Duration with the ffprobe at ffprobePath.
 func Duration(ctx context.Context, ffprobePath, videoPath string) (float64, error) {
-	cmd := exec.CommandContext(ctx, ffprobePath,
-		"-v", "error",
-		"-print_format", "json",
-		"-show_format",
-		videoPath,
-	)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			err = fmt.Errorf("%w: %s", err, msg)
-		}
-		return 0, &ProbeError{Path: videoPath, Err: err}
-	}
+	return (&Hasher{FFprobe: ffprobePath}).Duration(ctx, videoPath)
+}
 
-	d, err := parseDuration(stdout.Bytes())
+// Duration returns the length of the video in seconds as Stash records it: the
+// container's, rounded to two decimals. Generate needs this very value; any
+// other moves the sampled frames.
+func (h *Hasher) Duration(ctx context.Context, path string) (float64, error) {
+	fail := func(err error) (float64, error) { return 0, &ProbeError{Path: path, Err: err} }
+	input, err := ff.Input(path)
 	if err != nil {
-		return 0, &ProbeError{Path: videoPath, Err: err}
+		return fail(err)
+	}
+	out, err := ff.Run(ctx, 1<<20, orDefault(h.FFprobe, "ffprobe"),
+		"-v", "error", "-print_format", "json", "-show_format", input)
+	if err != nil {
+		return fail(err)
+	}
+	d, err := parseDuration(out)
+	if err != nil {
+		return fail(err)
 	}
 	return d, nil
 }
 
-// parseDuration extracts format.duration from ffprobe's JSON output and
-// rounds to two decimals. A missing or unparsable duration is an error here
-// where Stash silently records 0 — hashing 25 frames at t=0 would succeed
-// and return a wrong-but-plausible hash, exactly the kind of silent
-// corruption this package exists to prevent.
 func parseDuration(probeJSON []byte) (float64, error) {
 	var probe struct {
 		Format struct {
@@ -67,12 +63,10 @@ func parseDuration(probeJSON []byte) (float64, error) {
 	if err := json.Unmarshal(probeJSON, &probe); err != nil {
 		return 0, fmt.Errorf("parsing ffprobe output: %w", err)
 	}
-	if probe.Format.Duration == "" {
-		return 0, fmt.Errorf("ffprobe reported no format duration")
-	}
 	d, err := strconv.ParseFloat(probe.Format.Duration, 64)
-	if err != nil {
-		return 0, fmt.Errorf("parsing duration %q: %w", probe.Format.Duration, err)
+	d = math.Round(d*100) / 100
+	if err != nil || !(d > 0) || math.IsInf(d, 0) {
+		return 0, fmt.Errorf("%w (%q)", ErrNoDuration, probe.Format.Duration)
 	}
-	return math.Round(d*100) / 100, nil
+	return d, nil
 }

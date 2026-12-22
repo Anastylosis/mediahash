@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -16,7 +17,7 @@ import (
 // changes which bytes ffmpeg emits and breaks bit-exactness, so the test
 // spells the full slice rather than checking fragments.
 func TestFrameArgs(t *testing.T) {
-	got := frameArgs("/videos/a b.mp4", 8.6)
+	got := frameArgs("/videos/a b.mp4", 8.6, false)
 	want := []string{
 		"-v", "error",
 		"-y",
@@ -29,6 +30,15 @@ func TestFrameArgs(t *testing.T) {
 		"-",
 	}
 	if !reflect.DeepEqual(got, want) {
+		t.Errorf("frameArgs = %q, want %q", got, want)
+	}
+}
+
+// The accurate seek of Stash v0.32 differs in the place of -ss only.
+func TestFrameArgs_AccurateSeek(t *testing.T) {
+	got := strings.Join(frameArgs("v.mp4", 8.6, true), " ")
+	want := "-v error -y -i v.mp4 -ss 8.6 -frames:v 1 -vf scale=160:-2 -c:v bmp -f rawvideo -"
+	if got != want {
 		t.Errorf("frameArgs = %q, want %q", got, want)
 	}
 }
@@ -46,7 +56,7 @@ func TestFrameArgs_SeekFormatting(t *testing.T) {
 		{670.98568, "670.98568"},
 	}
 	for _, c := range cases {
-		args := frameArgs("v.mp4", c.t)
+		args := frameArgs("v.mp4", c.t, false)
 		if args[4] != c.want {
 			t.Errorf("frameArgs(t=%v): -ss value %q, want %q", c.t, args[4], c.want)
 		}

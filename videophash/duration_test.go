@@ -22,6 +22,11 @@ func TestParseDuration(t *testing.T) {
 		{"missing duration", `{"format":{}}`, 0, true},
 		{"no format", `{}`, 0, true},
 		{"garbage duration", `{"format":{"duration":"N/A"}}`, 0, true},
+		{"zero", `{"format":{"duration":"0.000000"}}`, 0, true},
+		{"rounds to zero", `{"format":{"duration":"0.004"}}`, 0, true},
+		{"negative", `{"format":{"duration":"-12.5"}}`, 0, true},
+		{"not a number", `{"format":{"duration":"nan"}}`, 0, true},
+		{"endless", `{"format":{"duration":"inf"}}`, 0, true},
 		{"not json", `moov atom not found`, 0, true},
 	}
 	for _, c := range cases {

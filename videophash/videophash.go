@@ -1,46 +1,50 @@
-// Package videophash computes Stash's 64-bit perceptual video hash:
-// 25 frames sampled across the middle 90% of the video, composited into a
-// 5×5 sprite, hashed with goimagehash's PerceptionHash.
+// Package videophash computes Stash's 64-bit perceptual hash of a video: 25
+// frames from the middle 90%, put together into a 5×5 picture and hashed.
 //
-// Bit-exactness with Stash is the contract. Every constant, argument and
-// float expression here mirrors Stash v0.31.1 (pkg/hash/videophash and
-// pkg/ffmpeg/transcoder, which build the same output on master) — a
-// same-bits hash is what lets a caller treat "phash equal" as "same video a
-// Stash user would have fingerprinted". The one thing this package cannot
-// pin is ffmpeg itself: different ffmpeg builds can decode different bytes
-// for the same seek, so callers who need cross-tool agreement must also
-// control which ffmpeg they run (see the repository README).
+// The bits are the same as Stash's, or the package is worthless: every constant,
+// ffmpeg argument and float expression mirrors Stash v0.32. ffmpeg itself is the
+// caller's, and other builds can decode other pixels. See docs/design.md.
 package videophash
 
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/draw"
-	"os/exec"
-	"strings"
+	"math"
 
 	"github.com/corona10/goimagehash"
+	"golang.org/x/image/bmp"
 
-	// Stash decodes the frames ffmpeg emits as BMP via image.Decode; BMP is
-	// uncompressed, so any conforming decoder yields the same pixels.
-	_ "golang.org/x/image/bmp"
+	"github.com/Anastylosis/mediahash/internal/ff"
+	"github.com/Anastylosis/mediahash/phash"
 )
 
 const (
-	// screenshotWidth is the scale=160:-2 target Stash renders each sampled
-	// frame at (height follows aspect ratio, kept a multiple of 2).
 	screenshotWidth = 160
 	columns         = 5
 	rows            = 5
 
 	// FrameCount is the number of frames sampled per video.
 	FrameCount = columns * rows
+
+	// maxFrameHeight keeps a hostile file from filling the memory. At 160
+	// pixels wide no real video comes near.
+	maxFrameHeight = 8192
+	maxFrameBytes  = screenshotWidth*maxFrameHeight*4 + 1024
 )
 
-// FrameError reports which sampled frame failed and at what timestamp,
-// wrapping the underlying ffmpeg or decode error.
+var (
+	// ErrNoFrame means ffmpeg found no picture at a sampled time: the video
+	// ends before the file does, or has too few frames. Stash fails too.
+	ErrNoFrame = errors.New("no frame at this time")
+	// ErrFrameTooLarge means a frame over 51 times as tall as wide.
+	ErrFrameTooLarge = errors.New("frame too tall")
+)
+
+// FrameError says which of the 25 frames failed, and at what time.
 type FrameError struct {
 	Index int
 	Time  float64
@@ -53,42 +57,83 @@ func (e *FrameError) Error() string {
 
 func (e *FrameError) Unwrap() error { return e.Err }
 
-// Generate computes the perceptual hash of the video at videoPath using the
-// ffmpeg binary at ffmpegPath. duration MUST be the value Duration returns
-// (Stash's two-decimal-rounded container duration): the 25 sample times are
-// derived from it, so a duration from any other source shifts every sample
-// and changes the hash. FromFile bundles the two calls.
-func Generate(ctx context.Context, ffmpegPath, videoPath string, duration float64) (uint64, error) {
-	frames := make([]image.Image, 0, FrameCount)
-	for i, t := range sampleTimes(duration) {
-		img, err := screenshot(ctx, ffmpegPath, videoPath, t)
-		if err != nil {
-			return 0, &FrameError{Index: i, Time: t, Err: err}
-		}
-		frames = append(frames, img)
-	}
+// Hasher computes hashes. The zero value works with ffmpeg and ffprobe on PATH.
+// It holds no state, so one may serve several goroutines.
+type Hasher struct {
+	// FFmpeg and FFprobe are the programs to run.
+	FFmpeg, FFprobe string
+	// Workers is how many frames to take at a time, one by default. The hash
+	// is the same for any number.
+	Workers int
+	// OnFrame, when set, is told how many of the 25 frames are done. Calls
+	// come one at a time and done never falls.
+	OnFrame func(done, total int)
+	// FastSeekOnly fails where Stash before v0.32 did, instead of trying a
+	// frame again with the accurate seek v0.32 falls back to.
+	FastSeekOnly bool
+}
 
+// Result is a hash and how it came about.
+type Result struct {
+	Hash phash.Hash
+	// Duration is what the frames were sampled by, in seconds.
+	Duration float64
+	// AccurateSeek means the fallback of Stash v0.32 was needed. Older
+	// versions have no hash for the file.
+	AccurateSeek bool
+}
+
+// File probes the video's duration and hashes it.
+func (h *Hasher) File(ctx context.Context, path string) (Result, error) {
+	d, err := h.Duration(ctx, path)
+	if err != nil {
+		return Result{}, err
+	}
+	return h.Generate(ctx, path, d)
+}
+
+// Generate hashes a video whose duration is known. It must be the value Duration
+// returns.
+func (h *Hasher) Generate(ctx context.Context, path string, duration float64) (Result, error) {
+	if !(duration >= 0) || math.IsInf(duration, 0) {
+		return Result{}, fmt.Errorf("videophash: duration %v: %w", duration, ErrNoDuration)
+	}
+	input, err := ff.Input(path)
+	if err != nil {
+		return Result{}, fmt.Errorf("videophash: %w", err)
+	}
+	frames, accurate, err := h.frames(ctx, input, sampleTimes(duration))
+	if err != nil {
+		return Result{}, err
+	}
 	hash, err := goimagehash.PerceptionHash(combine(frames))
 	if err != nil {
-		return 0, fmt.Errorf("videophash: hashing sprite: %w", err)
+		return Result{}, fmt.Errorf("videophash: hashing: %w", err)
 	}
-	return hash.GetHash(), nil
+	return Result{Hash: phash.Hash(hash.GetHash()), Duration: duration, AccurateSeek: accurate}, nil
 }
 
-// FromFile probes videoPath's duration with ffprobe and hashes it with
-// ffmpeg — the two-step flow Stash's scanner performs.
+// Generate is Hasher.Generate with the ffmpeg at ffmpegPath.
+func Generate(ctx context.Context, ffmpegPath, videoPath string, duration float64) (uint64, error) {
+	r, err := (&Hasher{FFmpeg: ffmpegPath}).Generate(ctx, videoPath, duration)
+	return uint64(r.Hash), err
+}
+
+// FromFile is Hasher.File with the given programs.
 func FromFile(ctx context.Context, ffmpegPath, ffprobePath, videoPath string) (uint64, error) {
-	d, err := Duration(ctx, ffprobePath, videoPath)
-	if err != nil {
-		return 0, err
-	}
-	return Generate(ctx, ffmpegPath, videoPath, d)
+	r, err := (&Hasher{FFmpeg: ffmpegPath, FFprobe: ffprobePath}).File(ctx, videoPath)
+	return uint64(r.Hash), err
 }
 
-// sampleTimes returns the 25 sample timestamps: offset by 5% on each end to
-// avoid intros/outros, evenly stepped across the middle 90%. The expressions
-// keep Stash's exact shape (offset and step computed once, time as
-// offset+i*step) so float rounding matches term for term.
+func orDefault(program, name string) string {
+	if program == "" {
+		return name
+	}
+	return program
+}
+
+// sampleTimes keeps the shape of Stash's expressions, so that the floats round
+// the same way.
 func sampleTimes(duration float64) []float64 {
 	offset := 0.05 * duration
 	stepSize := (0.9 * duration) / float64(FrameCount)
@@ -99,61 +144,49 @@ func sampleTimes(duration float64) []float64 {
 	return times
 }
 
-// frameArgs is Stash's transcoder.ScreenshotTime invocation rendered as the
-// literal argument list: fast seek (-ss before -i), one frame, scaled to
-// width 160, emitted as BMP over the rawvideo muxer to stdout. The -ss value
-// is formatted with fmt.Sprint because that is what Stash's Args.Seek does —
-// shortest float form, matching its seek strings exactly.
-func frameArgs(videoPath string, t float64) []string {
-	return []string{
-		"-v", "error",
-		"-y",
-		"-ss", fmt.Sprint(t),
-		"-i", videoPath,
+// frameArgs is the command line Stash builds for one frame. The accurate seek
+// has -ss after the input. fmt.Sprint formats the time as Stash does.
+func frameArgs(input string, t float64, accurate bool) []string {
+	args := []string{"-v", "error", "-y"}
+	seek := []string{"-ss", fmt.Sprint(t)}
+	if accurate {
+		args = append(append(args, "-i", input), seek...)
+	} else {
+		args = append(append(args, seek...), "-i", input)
+	}
+	return append(args,
 		"-frames:v", "1",
 		"-vf", fmt.Sprintf("scale=%d:-2", screenshotWidth),
 		"-c:v", "bmp",
 		"-f", "rawvideo",
-		"-",
-	}
+		"-")
 }
 
-func screenshot(ctx context.Context, ffmpegPath, videoPath string, t float64) (image.Image, error) {
-	cmd := exec.CommandContext(ctx, ffmpegPath, frameArgs(videoPath, t)...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg != "" {
-			return nil, fmt.Errorf("ffmpeg: %w: %s", err, msg)
-		}
+func (h *Hasher) frame(ctx context.Context, input string, t float64, accurate bool) (image.Image, error) {
+	out, err := ff.Run(ctx, maxFrameBytes, orDefault(h.FFmpeg, "ffmpeg"), frameArgs(input, t, accurate)...)
+	switch {
+	case errors.Is(err, ff.ErrTooMuchOutput):
+		return nil, ErrFrameTooLarge
+	case err != nil:
 		return nil, fmt.Errorf("ffmpeg: %w", err)
+	case len(out) == 0:
+		return nil, ErrNoFrame
 	}
-
-	img, _, err := image.Decode(bytes.NewReader(stdout.Bytes()))
+	img, err := bmp.Decode(bytes.NewReader(out))
 	if err != nil {
 		return nil, fmt.Errorf("decoding frame: %w", err)
 	}
 	return img, nil
 }
 
-// combine pastes the 25 frames onto a 5×5 canvas, row-major. Stash does this
-// with imaging.New + imaging.Paste; image.NewNRGBA + draw.Src is the same
-// operation without the dependency — both copy source pixels into a
-// zero-initialized NRGBA canvas, and for the fully opaque frames ffmpeg's
-// BMP output decodes to, the RGBA→NRGBA per-pixel conversion both perform is
-// value-identical. The sprite therefore matches Stash's byte for byte, which
-// the bit-exactness harness (TestBitExact) proves end to end.
+// combine puts the frames on a 5×5 canvas, row by row. The first frame sets the
+// size of a cell; one that is larger reaches into the next, as in Stash.
 func combine(frames []image.Image) *image.NRGBA {
-	width := frames[0].Bounds().Dx()
-	height := frames[0].Bounds().Dy()
+	width, height := frames[0].Bounds().Dx(), frames[0].Bounds().Dy()
 	sprite := image.NewNRGBA(image.Rect(0, 0, width*columns, height*rows))
 	for i, frame := range frames {
-		x := width * (i % columns)
-		y := height * (i / columns)
-		r := image.Rect(x, y, x+width, y+height)
-		draw.Draw(sprite, r, frame, frame.Bounds().Min, draw.Src)
+		at := image.Pt(width*(i%columns), height*(i/columns))
+		draw.Draw(sprite, image.Rectangle{Min: at, Max: at.Add(frame.Bounds().Size())}, frame, frame.Bounds().Min, draw.Src)
 	}
 	return sprite
 }
