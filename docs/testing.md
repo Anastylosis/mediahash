@@ -20,7 +20,7 @@ MEDIAHASH_PHASHER=/tmp/phasher MEDIAHASH_CLIPS=/tmp/clips go test -v -run Parity
 It takes under a minute. CI does it for every push, and weekly with Stash's newest
 release: when that run fails, Stash has changed how it hashes.
 
-Stash is AGPL and this library GPL, so none of its code may be copied here, tests
+Stash is AGPL and this library MIT, so none of its code may be copied here, tests
 included.
 
 ## Against a server

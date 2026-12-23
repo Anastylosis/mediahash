@@ -131,4 +131,7 @@ for bmp, tiff and webp.
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Releases up to v0.3.0 were GPL-3.0-only.
+
+The hashes follow [Stash](https://github.com/stashapp/stash)'s method, so that they
+match. The code is this library's own; Stash itself is under AGPL-3.0.
