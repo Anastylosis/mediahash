@@ -41,6 +41,16 @@ $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v wmv2 normal.wmv &
 $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v flv normal.flv &
 $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v mpeg4 normal.avi &
 $F -f lavfi -i "$S" -frames:v 1 still.png &
+# Two fields to a frame, frames of uneven length, HDR, and files with a second video:
+# another film or the cover.
+$F -f lavfi -i "$S" -vf "tinterlace=interleave_top,setfield=tff" -c:v mpeg2video -flags +ildct+ilme -b:v 2M interlaced.mpg &
+$F -f lavfi -i "$S" -vf "tinterlace=interleave_top,setfield=tff" -c:v mpeg2video -b:v 2M -f vob dvd.vob &
+$F -f lavfi -i "$S" -vf "select='not(mod(n,3))+lt(n,60)'" -fps_mode vfr -pix_fmt yuv420p -c:v libx264 vfr.mkv &
+$F -f lavfi -i "$S" -pix_fmt yuv420p10le -c:v libx265 -x265-params log-level=error:hdr10=1 -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc hdr.mkv &
+$F -f lavfi -i "$S" -c:v rv20 -b:v 800k real.rm &
+$F -f lavfi -i "$S" -f lavfi -i "mandelbrot=size=640x480:rate=25" -t 10 -map 0:v -map 1:v -pix_fmt yuv420p -c:v libx264 twovideos.mkv &
+$F -f lavfi -i "$S" -f lavfi -i "smptebars=size=600x600" -map 0:v -map 1:v -c:v:0 libx264 -pix_fmt:v:0 yuv420p -c:v:1 mjpeg -pix_fmt:v:1 yuvj420p -frames:v:1 1 -disposition:v:1 attached_pic cover.mp4 &
+wait
 # Over an hour, few frames and far between the key frames.
 $F -f lavfi -i "testsrc2=duration=4500:size=160x120:rate=2" -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 400 long.mkv &
 wait
@@ -69,4 +79,4 @@ if ffmpeg -v error -encoders | grep -q libaom-av1; then
 fi
 
 # A failed job in the background goes unnoticed above.
-[ "$(ls | wc -l)" -ge 53 ] || { echo "some clips could not be made" >&2; exit 1; }
+[ "$(ls | wc -l)" -ge 60 ] || { echo "some clips could not be made" >&2; exit 1; }

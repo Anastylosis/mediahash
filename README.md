@@ -55,7 +55,7 @@ To agree with one Stash instance, run the same ffmpeg as it does.
 ## Same as Stash
 
 The hashes are those of **Stash v0.32**. In CI every change is compared with the
-command Stash's own source has for printing hashes, on about 50 generated files, and
+command Stash's own source has for printing hashes, on about 60 generated files, and
 with what a real server stores for them.
 Once a week that runs with Stash's newest release.
 
