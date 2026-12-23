@@ -1,11 +1,26 @@
 package mediahash_test
 
 import (
+	"context"
 	"fmt"
+	"log"
 
+	"github.com/Anastylosis/mediahash"
 	"github.com/Anastylosis/mediahash/oshash"
 	"github.com/Anastylosis/mediahash/phash"
 )
+
+func Example() {
+	f := &mediahash.Fingerprinter{VideoMD5: true}
+	all, err := f.Video(context.Background(), "/videos/scene.mp4")
+	if err != nil {
+		log.Print(err) // all still has what worked
+	}
+	fmt.Println(all.OSHash, all.MD5, all.Duration)
+	if all.PHash != nil { // 0 is a hash too
+		fmt.Println(all.PHash.Hex())
+	}
+}
 
 func Example_distance() {
 	fromStash, _ := phash.Parse("2ad67d1b8c4e30f") // Stash leaves out leading zeros
