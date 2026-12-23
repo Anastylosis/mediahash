@@ -5,8 +5,8 @@
 What Stash v0.32 does, and this library with it:
 
 1. ffprobe gives the container's duration, rounded to two decimals.
-2. 25 times are spread over the middle 90% of it. The float expressions keep
-   Stash's shape, since another order of the same sums can round differently.
+2. 25 times are spread over the middle 90% of it. The sums are done
+   in the same order as in Stash, since another order can round differently.
 3. ffmpeg takes one frame at each, 160 pixels wide, as bmp. `-ss` goes before the
    input, which is quick and may miss.
 4. When a frame fails, it is taken again with `-ss` after the input, which is slow

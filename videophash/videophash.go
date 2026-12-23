@@ -1,9 +1,9 @@
 // Package videophash computes Stash's 64-bit perceptual hash of a video: 25
 // frames from the middle 90%, put together into a 5×5 picture and hashed.
 //
-// The bits are the same as Stash's, or the package is worthless: every constant,
-// ffmpeg argument and float expression mirrors Stash v0.32. ffmpeg itself is the
-// caller's, and other builds can decode other pixels. See docs/design.md.
+// The bits are the same as Stash's, or the package is worthless: the same
+// frames, taken with the same ffmpeg options, as in Stash v0.32. ffmpeg itself is
+// the caller's, and other builds can decode other pixels. See docs/design.md.
 package videophash
 
 import (
