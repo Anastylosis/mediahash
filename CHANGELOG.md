@@ -4,6 +4,29 @@ What changed in each release of mediahash, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v0.2.0 (2026-12-23) — Stash v0.32, images, MD5, duplicates
+
+- **Same as Stash v0.32.** Files where the quick seek finds no frame, mostly `.ts`,
+  had no hash here since Stash v0.32 gives them one. `Hasher.FastSeekOnly` keeps to
+  what v0.31 did
+- `videophash.Hasher`: several frames at a time, about three times as fast with four,
+  and progress through `OnFrame`
+- New package `phash`: both text forms, the database form, distance, Stash's four
+  levels and `Duplicates`, which groups as Stash's duplicate checker does
+- New package `imagephash`: the hash Stash stores for images
+- New package `checksum`: MD5
+- `oshash`: `ChunkLen` and `Sum` for callers that read files their own way,
+  `FromBytes`, `Parse`, `ErrTooSmall`
+- **Changed:** a file without a duration, or with zero, negative or no number, is
+  `ErrNoDuration`. Zero was accepted before and gave the first frame's hash;
+  `Generate` still takes 0 when asked to
+- Fixed: a cancelled context ends the work at once, also behind a wrapper script, and
+  is what the error says
+- Fixed: relative paths that look like an option or a protocol (`-a.mp4`, `a:b.mp4`)
+- Fixed: files whose frames change height more than once
+- `ErrNoFrame` says that the video ends before the file does. A frame more than 51
+  times as tall as wide is refused
+
 ## v0.1.0 (2026-08-31) — mediahash 0.1.0
 
 oshash (ported from MoanSubs, Stash's small-file semantics included) and
