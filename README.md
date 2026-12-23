@@ -12,6 +12,43 @@ Stash module or running a Stash.
 This library answers "what is this file", never "what is in it". Codecs,
 resolutions and tags are another job.
 
+## Install
+
+```sh
+go get github.com/Anastylosis/mediahash
+```
+
+It needs Go 1.26 or later.
+
+Videos also need ffmpeg and ffprobe; see [below](#bring-your-own-ffmpeg).
+
+## Quick start
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/Anastylosis/mediahash"
+)
+
+func main() {
+	f := &mediahash.Fingerprinter{VideoMD5: true}
+	all, err := f.Video(context.Background(), os.Args[1]) // or f.Image
+	if err != nil {
+		log.Print(err) // all still has what worked
+	}
+	fmt.Println(all.OSHash, all.MD5, all.Duration)
+	if all.PHash != nil { // 0 is a hash too
+		fmt.Println(all.PHash.Hex())
+	}
+}
+```
+
 ## Packages
 
 | package | what it computes |
@@ -23,13 +60,7 @@ resolutions and tags are another job.
 | `imagephash` | The perceptual hash of an image. ffmpeg only for what Go cannot read, such as avif. |
 | `phash` | What to do with a perceptual hash: read and write both text forms and the database form, measure the distance, group duplicates. |
 
-```go
-f := &mediahash.Fingerprinter{VideoMD5: true}
-all, err := f.Video(ctx, "/videos/scene.mp4") // or f.Image
-fmt.Println(all.OSHash, all.MD5, all.PHash, all.Duration)
-```
-
-With an error, `all` still has what worked. Or one at a time:
+One fingerprint at a time:
 
 ```go
 osh, err := oshash.FromFile("/videos/scene.mp4")
@@ -82,9 +113,22 @@ copied from another file. How to check your own library is in
 
 Before 1.0: the Go API may still change between minor versions. The hashes follow
 Stash, and the table above says which one. Tested on amd64 and arm64.
-[Upgrading to v0.2](docs/upgrading-to-v0.2.md).
+
+## Documentation
+
+- [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/mediahash) — every function and
+  type, with [examples](https://pkg.go.dev/github.com/Anastylosis/mediahash#pkg-examples)
+- [docs/design.md](docs/design.md) — how the hashes are made, and where this and Stash part
+- [docs/testing.md](docs/testing.md) — the comparison with Stash, and checking your own library
+- [docs/upgrading-to-v0.2.md](docs/upgrading-to-v0.2.md) — what changed in the API
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each release
+- [CONTRIBUTING.md](CONTRIBUTING.md) — the one rule, and cutting a release
 
 ## Dependencies
 
 `github.com/corona10/goimagehash`, the hash Stash uses, and `golang.org/x/image`
 for bmp, tiff and webp.
+
+## License
+
+GPL-3.0-only — see [LICENSE](LICENSE).
