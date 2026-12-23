@@ -1,0 +1,42 @@
+name: Bug Report
+description: A hash that differs from Stash's, or another bug
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened? What did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: hashes
+    attributes:
+      label: Hashes
+      description: >-
+        For a difference: both hashes, and what `ffprobe` says about the file (container,
+        codec, size, duration). One or two bits usually mean another ffmpeg; see
+        docs/design.md first.
+      render: text
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: mediahash, Go, Stash, and `ffmpeg -version` of both sides
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - videophash
+        - imagephash
+        - oshash / checksum
+        - phash (reading, writing, comparing)
+        - Other
+    validations:
+      required: true

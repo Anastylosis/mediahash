@@ -1,0 +1,21 @@
+name: Feature Request
+description: Suggest an improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that mediahash doesn't support?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: >-
+        How should it work? For a new hash: which program computes it, so that there is
+        something to be the same as?
+    validations:
+      required: true
