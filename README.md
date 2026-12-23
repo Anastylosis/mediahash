@@ -55,7 +55,8 @@ To agree with one Stash instance, run the same ffmpeg as it does.
 ## Same as Stash
 
 The hashes are those of **Stash v0.32**. In CI every change is compared with the
-command Stash's own source has for printing hashes, on about 50 generated files.
+command Stash's own source has for printing hashes, on about 50 generated files, and
+with what a real server stores for them.
 Once a week that runs with Stash's newest release.
 
 | Stash | difference |
@@ -67,6 +68,12 @@ Two cases are worth knowing before you call a difference a bug, and both are in
 [docs/design.md](docs/design.md): files that give no duration, and hashes Stash
 copied from another file. How to check your own library is in
 [docs/testing.md](docs/testing.md).
+
+## Status
+
+Before 1.0: the Go API may still change between minor versions. The hashes follow
+Stash, and the table above says which one. Tested on amd64 and arm64.
+[Upgrading to v0.2](docs/upgrading-to-v0.2.md).
 
 ## Dependencies
 
