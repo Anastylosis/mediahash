@@ -1,0 +1,61 @@
+name: Parity with Stash
+
+# Builds the command Stash's source has for printing hashes, and compares it with
+# this library on generated clips. See docs/testing.md. The weekly run takes
+# Stash's newest release, so a change in how it hashes shows up here first.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: parity-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  STASH_VERSION: v0.32.1
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the newest Stash release
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "STASH_VERSION=$(gh release view --repo stashapp/stash --json tagName --jq .tagName)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: stashapp/stash
+          ref: ${{ env.STASH_VERSION }}
+          path: stash
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: stash/go.mod
+          cache: false
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Build phasher
+        working-directory: stash
+        run: go build -o "$RUNNER_TEMP/phasher" ./cmd/phasher
+      - name: Remove Stash's source, which is no part of this module
+        run: rm -rf stash
+      - run: testdata/gen-clips.sh "$RUNNER_TEMP/clips"
+      - name: Compare
+        env:
+          MEDIAHASH_PHASHER: ${{ runner.temp }}/phasher
+          MEDIAHASH_CLIPS: ${{ runner.temp }}/clips
+        run: |
+          echo "Stash $STASH_VERSION, $(ffmpeg -version | head -1)" >> "$GITHUB_STEP_SUMMARY"
+          go test -count=1 -v -run TestParityWithStash .
