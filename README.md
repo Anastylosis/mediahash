@@ -16,11 +16,20 @@ resolutions and tags are another job.
 
 | package | what it computes |
 |---|---|
+| `mediahash` | All fingerprints of a file in one call, by the packages below. |
 | `oshash` | The OpenSubtitles hash, with Stash's rule for small files. Reads 128 KiB. `ChunkLen` and `Sum` are for callers with their own way of reading files. |
 | `checksum` | MD5 of the whole file, the third fingerprint Stash and stash-box keep. |
 | `videophash` | The 64-bit perceptual hash of a video: 25 frames taken with ffmpeg, put together and hashed. |
 | `imagephash` | The perceptual hash of an image. ffmpeg only for what Go cannot read, such as avif. |
 | `phash` | What to do with a perceptual hash: read and write both text forms and the database form, measure the distance, group duplicates. |
+
+```go
+f := &mediahash.Fingerprinter{VideoMD5: true}
+all, err := f.Video(ctx, "/videos/scene.mp4") // or f.Image
+fmt.Println(all.OSHash, all.MD5, all.PHash, all.Duration)
+```
+
+With an error, `all` still has what worked. Or one at a time:
 
 ```go
 osh, err := oshash.FromFile("/videos/scene.mp4")

@@ -2,7 +2,8 @@
 // that the values are the same as those a Stash instance or a stash-box has. It
 // answers "what is this file", never "what is in it".
 //
-// The packages under it are independent of each other:
+// Fingerprinter computes everything for one file. The packages it uses are
+// independent of each other:
 //
 //   - oshash: the OpenSubtitles hash, from both ends of a file.
 //   - checksum: MD5 of the whole file.

@@ -4,6 +4,12 @@ What changed in each release of mediahash, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v0.3.0 (2026-12-23) — all fingerprints in one call
+
+- `mediahash.Fingerprinter`: `Video` and `Image` give the oshash, MD5 and perceptual
+  hash Stash keeps for a file. With an error, those that worked are still returned
+- No hash has changed
+
 ## v0.2.0 (2026-12-23) — Stash v0.32, images, MD5, duplicates
 
 - **Same as Stash v0.32.** Files where the quick seek finds no frame, mostly `.ts`,
