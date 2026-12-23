@@ -16,5 +16,7 @@ their ffmpeg patched.
 
 ## Reporting a vulnerability
 
-If you find a security issue, please open a GitHub issue or email the
-maintainer directly. There is no bug bounty program.
+Report it privately with
+[**Report a vulnerability**](https://github.com/Anastylosis/mediahash/security/advisories/new)
+under the repository's Security tab; only the maintainers see it. Please do not open a
+public issue for anything exploitable. There is no bug bounty program.
