@@ -23,6 +23,20 @@ release: when that run fails, Stash has changed how it hashes.
 Stash is AGPL and this library GPL, so none of its code may be copied here, tests
 included.
 
+## Against a server
+
+`testdata/stash-server.sh` starts a Stash in docker, lets it scan a folder, and compares
+all it stored: oshash, MD5, and the perceptual hashes of videos and images. The
+comparison runs inside the container, with the server's own ffmpeg.
+
+```sh
+testdata/stash-server.sh /tmp/clips                          # Stash v0.32.1
+testdata/stash-server.sh /tmp/clips stashapp/stash:latest
+```
+
+The folder is only read, and may be one of your own. The container is removed at the
+end.
+
 ## Against your own library
 
 `TestBitExact` takes a list of files and the hashes your Stash has for them, one

@@ -1,7 +1,7 @@
 name: Parity with Stash
 
 # Builds the command Stash's source has for printing hashes, and compares it with
-# this library on generated clips. See docs/testing.md. The weekly run takes
+# this library on generated clips. Then does the same with a running server. See docs/testing.md. The weekly run takes
 # Stash's newest release, so a change in how it hashes shows up here first.
 
 on:
@@ -24,7 +24,12 @@ env:
 
 jobs:
   parity:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Rounding can differ between processors.
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
@@ -62,3 +67,5 @@ jobs:
         run: |
           echo "Stash $STASH_VERSION, $(ffmpeg -version | head -1)" >> "$GITHUB_STEP_SUMMARY"
           go test -count=1 -v -run TestParityWithStash .
+      - name: Compare with a server
+        run: testdata/stash-server.sh "$RUNNER_TEMP/clips" "stashapp/stash:$STASH_VERSION"

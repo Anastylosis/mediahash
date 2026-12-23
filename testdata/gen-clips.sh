@@ -41,6 +41,8 @@ $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v wmv2 normal.wmv &
 $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v flv normal.flv &
 $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v mpeg4 normal.avi &
 $F -f lavfi -i "$S" -frames:v 1 still.png &
+# Over an hour, few frames and far between the key frames.
+$F -f lavfi -i "testsrc2=duration=4500:size=160x120:rate=2" -pix_fmt yuv420p -c:v libx264 -preset ultrafast -g 400 long.mkv &
 wait
 cat a43.ts a169.ts > aspect_43_then_169.ts
 cat a169.ts a43.ts > aspect_169_then_43.ts
@@ -67,4 +69,4 @@ if ffmpeg -v error -encoders | grep -q libaom-av1; then
 fi
 
 # A failed job in the background goes unnoticed above.
-[ "$(ls | wc -l)" -ge 52 ] || { echo "some clips could not be made" >&2; exit 1; }
+[ "$(ls | wc -l)" -ge 53 ] || { echo "some clips could not be made" >&2; exit 1; }
