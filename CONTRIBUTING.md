@@ -2,11 +2,10 @@
 
 ## The one rule
 
-`videophash` is bit-exact with Stash or it is worthless. Any change to its
-constants, ffmpeg arguments, float expressions, or compositing is presumed
-wrong until the bit-exactness harness (README, "Verifying bit-exactness")
-has been re-run against a real Stash library with zero mismatches. The
-unit tests freeze the invocation; only the harness proves the pipeline.
+A hash has the same bits as Stash's or it is worthless. Any change to a constant,
+an ffmpeg argument, a float expression or how frames are put together is presumed
+wrong until `TestParityWithStash` passes; [docs/testing.md](docs/testing.md) says
+how to run it. CI does so too.
 
 ## Cutting a release
 
@@ -45,6 +44,6 @@ text, and the release workflow refuses a tag that has no section there.
 ## Tests
 
 `go test ./...` must pass with **no outbound network** — nothing in this
-module ever makes one, and CI enforces it with `offline-isolation`. Tests
-that need ffmpeg/ffprobe skip when the binaries are not on PATH; run them
-locally with ffmpeg installed before sending a videophash change.
+module ever makes one, and CI enforces it with `offline-isolation`. Most
+videophash tests run on a stand-in for ffmpeg; the few that need the real one skip
+without it.

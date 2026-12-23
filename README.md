@@ -5,68 +5,70 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/mediahash.svg)](https://pkg.go.dev/github.com/Anastylosis/mediahash)
 [![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/mediahash)](https://goreportcard.com/report/github.com/Anastylosis/mediahash)
 
-Video fingerprints, computed the way [Stash](https://stashapp.cc) computes
-them — bit-identical to the values a Stash instance stores, without
-importing the Stash module or running a Stash.
+Fingerprints for video and image files, computed the way
+[Stash](https://stashapp.cc) computes them: the same bits, without importing the
+Stash module or running a Stash.
 
-This library answers "what is this file", never "what is in it". Metadata
-extraction (codecs, resolutions, tags) is a different job with different
-scope pressure; it does not live here.
+This library answers "what is this file", never "what is in it". Codecs,
+resolutions and tags are another job.
 
 ## Packages
 
 | package | what it computes |
 |---|---|
-| `oshash` | The OpenSubtitles moviehash, ported from Stash's `pkg/hash/oshash` — including Stash's small-file behavior, which the original reference implementation rejects. Pure Go, hashes any `io.ReaderAt`. |
-| `videophash` | Stash's 64-bit perceptual video hash: 25 frames sampled across the middle 90% of the video via ffmpeg, composited into a 5×5 sprite, hashed with goimagehash's `PerceptionHash`. Also carries the ffprobe duration helper, because the sample positions are computed from Stash's two-decimal-rounded duration. |
+| `oshash` | The OpenSubtitles hash, with Stash's rule for small files. Reads 128 KiB. `ChunkLen` and `Sum` are for callers with their own way of reading files. |
+| `checksum` | MD5 of the whole file, the third fingerprint Stash and stash-box keep. |
+| `videophash` | The 64-bit perceptual hash of a video: 25 frames taken with ffmpeg, put together and hashed. |
+| `imagephash` | The perceptual hash of an image. ffmpeg only for what Go cannot read, such as avif. |
+| `phash` | What to do with a perceptual hash: read and write both text forms and the database form, measure the distance, group duplicates. |
 
 ```go
-import (
-    "github.com/Anastylosis/mediahash/oshash"
-    "github.com/Anastylosis/mediahash/videophash"
-)
-
 osh, err := oshash.FromFile("/videos/scene.mp4")
+sum, err := checksum.MD5File("/videos/scene.mp4")
 
-phash, err := videophash.FromFile(ctx, "ffmpeg", "ffprobe", "/videos/scene.mp4")
-// or, when the duration is already known from a probe:
-d, err := videophash.Duration(ctx, "ffprobe", "/videos/scene.mp4")
-phash, err = videophash.Generate(ctx, "ffmpeg", "/videos/scene.mp4", d)
+h := &videophash.Hasher{
+	Workers: 4, // frames at a time; the hash is the same for any number
+	OnFrame: func(done, total int) { fmt.Printf("%d/%d\r", done, total) },
+}
+r, err := h.File(ctx, "/videos/scene.mp4")
+fmt.Println(r.Hash.Hex(), r.Duration)
+
+pic, err := imagephash.FromFile(ctx, "", "/pictures/cover.jpg")
+
+other, err := phash.Parse("a2ad67d1b8c4e30f") // from Stash or stash-box
+if phash.Distance(r.Hash, other) <= phash.High {
+	// very likely the same video
+}
+groups := phash.Duplicates(items, phash.High, 1)
 ```
+
+`videophash.FromFile`, `Generate` and `Duration` do the same with the paths of
+ffmpeg and ffprobe as arguments and a plain `uint64`.
 
 ## Bring your own ffmpeg
 
-`videophash` shells out to the `ffmpeg`/`ffprobe` paths you pass it —
-nothing is bundled, downloaded, or discovered. That is deliberate: the
-library's job is to make the *invocation* exactly Stash's, and every
-constant in it (seek positions, `scale=160:-2`, BMP over rawvideo, the
-`-ss` float formatting) is pinned by tests.
+`videophash` and `imagephash` run the ffmpeg you name, or the one on `PATH`.
+Nothing is bundled or downloaded. The command lines are exactly Stash's, but
+another ffmpeg build can decode another picture at the same time and flip bits.
+To agree with one Stash instance, run the same ffmpeg as it does.
 
-What it cannot pin is ffmpeg itself. Different ffmpeg builds can decode
-different frames at the same seek, which flips hash bits. If you need your
-hashes to agree with a particular Stash instance, run an ffmpeg build of
-the same lineage Stash auto-downloads, and verify (below).
+## Same as Stash
 
-## Verifying bit-exactness
+The hashes are those of **Stash v0.32**. In CI every change is compared with the
+command Stash's own source has for printing hashes, on about 50 generated files.
+Once a week that runs with Stash's newest release.
 
-`videophash`'s definition of done is zero mismatches against a real Stash
-library. The harness is `TestBitExact`, driven by a manifest of
-tab-separated `<phash hex><TAB><absolute path>` lines (phash exactly as
-Stash's GraphQL emits it — unpadded hex):
+| Stash | difference |
+|---|---|
+| v0.32 | none known |
+| v0.31 and older | no hash for some files, mostly `.ts`, where v0.32 seeks in another way. Set `Hasher.FastSeekOnly` for the same. |
 
-```sh
-MEDIAHASH_VERIFY_MANIFEST=/path/to/manifest.tsv \
-MEDIAHASH_FFMPEG=/path/to/ffmpeg \
-MEDIAHASH_FFPROBE=/path/to/ffprobe \
-go test ./videophash -run TestBitExact -v
-```
-
-Pick manifest entries spanning containers (mp4, wmv, flv, avi, mkv, mov):
-container demuxing is exactly where ffmpeg builds diverge. Every mismatch
-prints the Hamming distance — 1–2 bits means a decode drift to chase,
-tens of bits means the wrong file.
+Two cases are worth knowing before you call a difference a bug, and both are in
+[docs/design.md](docs/design.md): files that give no duration, and hashes Stash
+copied from another file. How to check your own library is in
+[docs/testing.md](docs/testing.md).
 
 ## Dependencies
 
-`github.com/corona10/goimagehash` (the hash Stash uses, at Stash's pinned
-version) and `golang.org/x/image` (BMP decoding). Nothing else, by policy.
+`github.com/corona10/goimagehash`, the hash Stash uses, and `golang.org/x/image`
+for bmp, tiff and webp.

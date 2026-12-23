@@ -1,12 +1,12 @@
-// Package mediahash identifies video files the way Stash does: oshash (the
-// OpenSubtitles moviehash) and the 64-bit perceptual video hash, computed to
-// be bit-identical to the values a Stash instance stores. It answers "what
-// is this file", never "what is in it" — metadata extraction is out of
-// scope by design.
+// Package mediahash fingerprints video and image files the way Stash does, so
+// that the values are the same as those a Stash instance or a stash-box has. It
+// answers "what is this file", never "what is in it".
 //
-// The subpackages are independent:
+// The packages under it are independent of each other:
 //
-//   - oshash: pure-Go, hashes any io.ReaderAt.
-//   - videophash: shells out to ffmpeg/ffprobe binaries the caller
-//     provides; nothing is bundled or downloaded.
+//   - oshash: the OpenSubtitles hash, from both ends of a file.
+//   - checksum: MD5 of the whole file.
+//   - videophash: the perceptual hash of a video, with the caller's ffmpeg.
+//   - imagephash: the perceptual hash of an image.
+//   - phash: text and database forms of those two, distance and duplicates.
 package mediahash
