@@ -34,7 +34,10 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "STASH_VERSION=$(gh release view --repo stashapp/stash --json tagName --jq .tagName)" >> "$GITHUB_ENV"
+        run: |
+          version=$(gh release view --repo stashapp/stash --json tagName --jq .tagName)
+          test -n "$version"
+          echo "STASH_VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7.0.1
         with:
           repository: stashapp/stash

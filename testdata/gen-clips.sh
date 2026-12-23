@@ -45,10 +45,10 @@ wait
 cat a43.ts a169.ts > aspect_43_then_169.ts
 cat a169.ts a43.ts > aspect_169_then_43.ts
 cat a43.ts a45.ts a169.ts > aspect_3way.ts
-head -c $(( $(stat -c %s normal.mp4) / 2 )) normal.mp4 > truncated.mp4
-head -c $(( $(stat -c %s normal.mkv) / 2 )) normal.mkv > truncated.mkv
+head -c $(( $(wc -c < normal.mp4) / 2 )) normal.mp4 > truncated.mp4
+head -c $(( $(wc -c < normal.mkv) / 2 )) normal.mkv > truncated.mkv
 $F -f lavfi -i "$S" -pix_fmt yuv420p -c:v libx264 -movflags frag_keyframe+empty_moov -f mp4 frag.mp4
-head -c $(( $(stat -c %s frag.mp4) * 6 / 10 )) frag.mp4 > frag_truncated.mp4
+head -c $(( $(wc -c < frag.mp4) * 6 / 10 )) frag.mp4 > frag_truncated.mp4
 cp normal.mp4 "./-dash.mp4"; cp normal.mp4 "co:lon.mp4"; cp normal.mp4 "spa ce üñí 'q'.mp4"; cp normal.mp4 "pct%03d.mp4"
 $F -f lavfi -i "testsrc2=duration=20:size=320x240:rate=25" -pix_fmt yuv420p -c:v libx264 -g 25 -f mpegts real_g25.ts
 $F -f lavfi -i "testsrc2=duration=20:size=320x240:rate=25" -f lavfi -i "sine=duration=20" -pix_fmt yuv420p -c:v libx264 -g 250 -c:a aac -f mpegts real_g250_audio.ts
@@ -65,3 +65,6 @@ $F -f lavfi -i "$P,format=rgb48" -frames:v 1 deep.png
 if ffmpeg -v error -encoders | grep -q libaom-av1; then
 	$F -f lavfi -i "$P" -frames:v 1 -c:v libaom-av1 -cpu-used 8 -still-picture 1 modern.avif
 fi
+
+# A failed job in the background goes unnoticed above.
+[ "$(ls | wc -l)" -ge 52 ] || { echo "some clips could not be made" >&2; exit 1; }

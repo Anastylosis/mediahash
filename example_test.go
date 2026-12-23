@@ -10,7 +10,7 @@ import (
 func Example_distance() {
 	fromStash, _ := phash.Parse("2ad67d1b8c4e30f") // Stash leaves out leading zeros
 	fromStashBox, _ := phash.Parse("02ad67d1b8c4e30c")
-	fmt.Println(fromStash.Hex(), phash.Distance(fromStash, fromStashBox) <= phash.High)
+	fmt.Println(fromStash.Hex(), phash.Distance(fromStash, fromStashBox) <= phash.HighAccuracy)
 	// Output: 02ad67d1b8c4e30f true
 }
 
@@ -19,7 +19,7 @@ func Example_duplicates() {
 		{Key: "a", Hash: 0xff00, Duration: 600},
 		{Key: "b", Hash: 0xff01, Duration: 600.4},
 		{Key: "c", Hash: 0xff01, Duration: 900},
-	}, phash.High, 1))
+	}, phash.HighAccuracy, 1))
 	// Output: [[a b]]
 }
 

@@ -25,15 +25,31 @@ import (
 
 var (
 	// ErrFormat means the image is none of the kinds read here, so that only
-	// FromFile can hash it, with ffmpeg.
+	// File can hash it, with ffmpeg.
 	ErrFormat = errors.New("imagephash: not a gif, jpeg, png, webp, bmp or tiff")
-	// ErrTooLarge means more pixels than MaxPixels.
+	// ErrTooLarge means more pixels than Hasher.MaxPixels.
 	ErrTooLarge = errors.New("imagephash: image too large")
 )
 
-// MaxPixels is the largest image read, about 1 GB in memory. A small file can
-// claim any size.
-const MaxPixels = 256 << 20
+// DefaultMaxPixels is about 268 million.
+const DefaultMaxPixels = 256 << 20
+
+// Hasher computes hashes. The zero value works, and one may serve several
+// goroutines.
+type Hasher struct {
+	// FFmpeg is the program for what Go cannot read, the one on PATH when empty.
+	FFmpeg string
+	// MaxPixels is the largest image read, DefaultMaxPixels when 0. A small
+	// file can claim any size, and one pixel takes up to 16 bytes of memory.
+	MaxPixels int
+}
+
+func (h *Hasher) maxPixels() int {
+	if h.MaxPixels > 0 {
+		return h.MaxPixels
+	}
+	return DefaultMaxPixels
+}
 
 // decoders are the ones Stash has built in. Listed here rather than taken from
 // image.Decode: any other package in the program can add to that one, and an
@@ -52,8 +68,8 @@ var decoders = []struct {
 	{"MM\x00\x2A", tiff.Decode, tiff.DecodeConfig},
 }
 
-// FromReader hashes an image, or returns ErrFormat for a kind only ffmpeg reads.
-func FromReader(r io.Reader) (phash.Hash, error) {
+// Reader hashes the image r holds, or returns ErrFormat for a kind only ffmpeg reads.
+func (h *Hasher) Reader(r io.Reader) (phash.Hash, error) {
 	br := bufio.NewReader(r)
 	for _, d := range decoders {
 		head, err := br.Peek(len(d.magic))
@@ -66,7 +82,7 @@ func FromReader(r io.Reader) (phash.Hash, error) {
 		if err != nil {
 			return 0, fmt.Errorf("imagephash: %w", err)
 		}
-		if int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
+		if int64(cfg.Width)*int64(cfg.Height) > int64(h.maxPixels()) {
 			return 0, ErrTooLarge
 		}
 		img, err := d.decode(io.MultiReader(&read, br))
@@ -78,27 +94,28 @@ func FromReader(r io.Reader) (phash.Hash, error) {
 	return 0, ErrFormat
 }
 
-// FromFile hashes the image at path. What Go cannot read, such as avif, goes
-// through the ffmpeg at ffmpegPath, or the one on PATH when that is empty.
-func FromFile(ctx context.Context, ffmpegPath, path string) (phash.Hash, error) {
+// File hashes the image at path. What Go cannot read, such as avif, goes through
+// ffmpeg.
+func (h *Hasher) File(ctx context.Context, path string) (phash.Hash, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, fmt.Errorf("imagephash: %w", err)
 	}
 	defer func() { _ = f.Close() }()
-	h, err := FromReader(f)
+	got, err := h.Reader(f)
 	if !errors.Is(err, ErrFormat) {
-		return h, err
+		return got, err
 	}
 
-	if ffmpegPath == "" {
-		ffmpegPath = "ffmpeg"
+	ffmpeg := h.FFmpeg
+	if ffmpeg == "" {
+		ffmpeg = "ffmpeg"
 	}
 	input, err := ff.Input(path)
 	if err != nil {
 		return 0, fmt.Errorf("imagephash: %w", err)
 	}
-	out, err := ff.Run(ctx, MaxPixels*4, ffmpegPath, ffmpegArgs(input)...)
+	out, err := ff.Run(ctx, h.maxPixels()*4, ffmpeg, ffmpegArgs(input)...)
 	switch {
 	case errors.Is(err, ff.ErrTooMuchOutput):
 		return 0, ErrTooLarge

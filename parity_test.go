@@ -38,7 +38,7 @@ func TestParityWithStash(t *testing.T) {
 				var got phash.Hash
 				var err error
 				if isImage(file) {
-					got, err = imagephash.FromFile(context.Background(), "", file)
+					got, err = new(imagephash.Hasher).File(context.Background(), file)
 				} else {
 					h := &videophash.Hasher{Workers: 2}
 					var r videophash.Result

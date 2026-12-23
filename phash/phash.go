@@ -15,12 +15,13 @@ import (
 // bytes instead of the number.
 type Hash uint64
 
-// Distances of Stash's duplicate checker.
+// The largest distances Stash's duplicate checker allows, by how sure it is of a
+// match.
 const (
-	Exact  = 0
-	High   = 4
-	Medium = 8
-	Low    = 10
+	Exact          = 0
+	HighAccuracy   = 4
+	MediumAccuracy = 8
+	LowAccuracy    = 10
 )
 
 // Parse reads 1 to 16 hex digits, with or without leading zeros.

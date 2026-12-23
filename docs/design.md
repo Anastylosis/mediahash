@@ -28,11 +28,14 @@ again.
   `Generate` with 0 gives Stash's value to a caller who wants it.
 - **Copied hashes.** Stash gives a file the phash of another with the same oshash
   instead of computing it. A stored value may come from another ffmpeg or version.
+- **gif, animated png and tiff files.** Stash treats these as clips when they lie on
+  disk, and stores no image hash for them. `imagephash` gives the hash they would have,
+  the one Stash stores for a gif inside a zip.
 - **webp.** Stash's server reads it in Go, and so does `imagephash`. Stash's `phasher`
   command goes through ffmpeg.
 - **Limits.** A frame taller than 8192 pixels (at 160 wide) and an image of more than
-  268 million pixels are refused. Stash has no limit, and a file of a few kilobytes
-  can ask for gigabytes.
+  268 million pixels (`Hasher.MaxPixels`) are refused. Stash has no limit, and a file of a few kilobytes
+  can ask for gigabytes: a pixel takes up to 16 bytes.
 - **Processors.** On arm64 floats can differ in the last place, as they do between two
   Stash servers. A bit flips only when a value lies on the edge.
 

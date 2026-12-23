@@ -42,7 +42,7 @@ func picture() image.Image {
 	return img
 }
 
-func TestFromReader_EveryKind(t *testing.T) {
+func TestReader_EveryKind(t *testing.T) {
 	want, err := hash(picture())
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestFromReader_EveryKind(t *testing.T) {
 		if err := encode(&b); err != nil {
 			t.Fatal(err)
 		}
-		got, err := FromReader(&b)
+		got, err := new(Hasher).Reader(&b)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -73,14 +73,14 @@ func TestFromReader_EveryKind(t *testing.T) {
 	}
 }
 
-func TestFromReader_Refuses(t *testing.T) {
-	if _, err := FromReader(bytes.NewReader([]byte("no image at all"))); !errors.Is(err, ErrFormat) {
+func TestReader_Refuses(t *testing.T) {
+	if _, err := new(Hasher).Reader(bytes.NewReader([]byte("no image at all"))); !errors.Is(err, ErrFormat) {
 		t.Error(err)
 	}
-	if _, err := FromReader(bytes.NewReader(nil)); !errors.Is(err, ErrFormat) {
+	if _, err := new(Hasher).Reader(bytes.NewReader(nil)); !errors.Is(err, ErrFormat) {
 		t.Error(err)
 	}
-	if _, err := FromReader(bytes.NewReader([]byte("\x89PNG\r\n\x1a\nrubbish"))); err == nil || errors.Is(err, ErrFormat) {
+	if _, err := new(Hasher).Reader(bytes.NewReader([]byte("\x89PNG\r\n\x1a\nrubbish"))); err == nil || errors.Is(err, ErrFormat) {
 		t.Error(err)
 	}
 	var b bytes.Buffer
@@ -90,12 +90,12 @@ func TestFromReader_Refuses(t *testing.T) {
 	huge := b.Bytes()
 	binary.LittleEndian.PutUint32(huge[18:], 60000)
 	binary.LittleEndian.PutUint32(huge[22:], 60000)
-	if _, err := FromReader(bytes.NewReader(huge)); !errors.Is(err, ErrTooLarge) {
+	if _, err := new(Hasher).Reader(bytes.NewReader(huge)); !errors.Is(err, ErrTooLarge) {
 		t.Error(err)
 	}
 }
 
-func TestFromFile_ThroughFFmpeg(t *testing.T) {
+func TestFile_ThroughFFmpeg(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.avif")
 	if err := os.WriteFile(path, []byte("\x00\x00\x00\x1cftypavif"), 0o600); err != nil {
 		t.Fatal(err)
@@ -107,15 +107,15 @@ func TestFromFile_ThroughFFmpeg(t *testing.T) {
 	}
 	t.Setenv(fakeEnv, "1")
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
-	if got, err := FromFile(context.Background(), self, path); err != nil || got != want {
+	if got, err := (&Hasher{FFmpeg: self}).File(context.Background(), path); err != nil || got != want {
 		t.Errorf("%s, %v, want %s", got.Hex(), err, want.Hex())
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := FromFile(ctx, self, path); !errors.Is(err, context.Canceled) {
+	if _, err := (&Hasher{FFmpeg: self}).File(ctx, path); !errors.Is(err, context.Canceled) {
 		t.Error(err)
 	}
-	if _, err := FromFile(context.Background(), self, path+"x"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := (&Hasher{FFmpeg: self}).File(context.Background(), path+"x"); !errors.Is(err, os.ErrNotExist) {
 		t.Error(err)
 	}
 }

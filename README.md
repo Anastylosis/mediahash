@@ -33,13 +33,13 @@ h := &videophash.Hasher{
 r, err := h.File(ctx, "/videos/scene.mp4")
 fmt.Println(r.Hash.Hex(), r.Duration)
 
-pic, err := imagephash.FromFile(ctx, "", "/pictures/cover.jpg")
+pic, err := new(imagephash.Hasher).File(ctx, "/pictures/cover.jpg")
 
 other, err := phash.Parse("a2ad67d1b8c4e30f") // from Stash or stash-box
-if phash.Distance(r.Hash, other) <= phash.High {
+if phash.Distance(r.Hash, other) <= phash.HighAccuracy {
 	// very likely the same video
 }
-groups := phash.Duplicates(items, phash.High, 1)
+groups := phash.Duplicates(items, phash.HighAccuracy, 1)
 ```
 
 `videophash.FromFile`, `Generate` and `Duration` do the same with the paths of

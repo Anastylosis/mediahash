@@ -20,6 +20,8 @@ how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release)
 - **Changed:** a file without a duration, or with zero, negative or no number, is
   `ErrNoDuration`. Zero was accepted before and gave the first frame's hash;
   `Generate` still takes 0 when asked to
+- A reader shorter than the size given to `oshash.Compute` is `io.ErrUnexpectedEOF`, no
+  longer `io.EOF`
 - Fixed: a cancelled context ends the work at once, also behind a wrapper script, and
   is what the error says
 - Fixed: relative paths that look like an option or a protocol (`-a.mp4`, `a:b.mp4`)

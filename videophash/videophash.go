@@ -176,6 +176,9 @@ func (h *Hasher) frame(ctx context.Context, input string, t float64, accurate bo
 	if err != nil {
 		return nil, fmt.Errorf("decoding frame: %w", err)
 	}
+	if img.Bounds().Dy() > maxFrameHeight {
+		return nil, ErrFrameTooLarge
+	}
 	return img, nil
 }
 

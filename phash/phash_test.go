@@ -91,6 +91,6 @@ func BenchmarkDuplicates(b *testing.B) {
 		items[i] = Item{string(rune(i)), Hash(rng.Uint64()), float64(rng.Intn(3000))}
 	}
 	for b.Loop() {
-		Duplicates(items, Medium, 1)
+		Duplicates(items, MediumAccuracy, 1)
 	}
 }
