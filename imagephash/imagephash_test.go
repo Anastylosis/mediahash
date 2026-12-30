@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +27,11 @@ const fakeEnv = "MEDIAHASH_FAKE"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeEnv) != "" {
-		_ = bmp.Encode(os.Stdout, picture())
+		img := picture()
+		if os.Getenv(fakeEnv) == "alpha" { // 4 bytes a pixel rather than 3
+			img.(*image.RGBA).Pix[3] = 254
+		}
+		_ = bmp.Encode(os.Stdout, img)
 		return
 	}
 	os.Exit(m.Run())
@@ -109,6 +114,14 @@ func TestFile_ThroughFFmpeg(t *testing.T) {
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	if got, err := (&Hasher{FFmpeg: self}).File(context.Background(), path); err != nil || got != want {
 		t.Errorf("%s, %v, want %s", got.Hex(), err, want.Hex())
+	}
+	for _, kind := range []string{"opaque", "alpha"} {
+		t.Setenv(fakeEnv, kind)
+		for most, want := range map[int]error{200 * 120: nil, 200*120 - 1: ErrTooLarge, math.MaxInt: nil} {
+			if _, err := (&Hasher{FFmpeg: self, MaxPixels: most}).File(context.Background(), path); !errors.Is(err, want) {
+				t.Errorf("%s, MaxPixels %d: %v, want %v", kind, most, err, want)
+			}
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

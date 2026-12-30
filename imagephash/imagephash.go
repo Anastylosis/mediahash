@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"os"
 
 	"github.com/corona10/goimagehash"
@@ -51,6 +52,10 @@ func (h *Hasher) maxPixels() int {
 	return DefaultMaxPixels
 }
 
+func (h *Hasher) tooLarge(c image.Config) bool {
+	return int64(c.Width)*int64(c.Height) > int64(h.maxPixels())
+}
+
 // decoders are the ones Stash has built in. Listed here rather than taken from
 // image.Decode: any other package in the program can add to that one, and an
 // image read another way gives another hash.
@@ -82,7 +87,7 @@ func (h *Hasher) Reader(r io.Reader) (phash.Hash, error) {
 		if err != nil {
 			return 0, fmt.Errorf("imagephash: %w", err)
 		}
-		if int64(cfg.Width)*int64(cfg.Height) > int64(h.maxPixels()) {
+		if h.tooLarge(cfg) {
 			return 0, ErrTooLarge
 		}
 		img, err := d.decode(io.MultiReader(&read, br))
@@ -115,12 +120,22 @@ func (h *Hasher) File(ctx context.Context, path string) (phash.Hash, error) {
 	if err != nil {
 		return 0, fmt.Errorf("imagephash: %w", err)
 	}
-	out, err := ff.Run(ctx, h.maxPixels()*4, ffmpeg, ffmpegArgs(input)...)
+	// A bmp has a header and up to 4 bytes a pixel.
+	const header = 2 << 10
+	limit := min(h.maxPixels(), (math.MaxInt-header)/4)*4 + header
+	out, err := ff.Run(ctx, limit, ffmpeg, ffmpegArgs(input)...)
 	switch {
 	case errors.Is(err, ff.ErrTooMuchOutput):
 		return 0, ErrTooLarge
 	case err != nil:
 		return 0, fmt.Errorf("imagephash: ffmpeg: %w", err)
+	}
+	cfg, err := bmp.DecodeConfig(bytes.NewReader(out))
+	if err != nil {
+		return 0, fmt.Errorf("imagephash: decoding ffmpeg output: %w", err)
+	}
+	if h.tooLarge(cfg) {
+		return 0, ErrTooLarge
 	}
 	img, err := bmp.Decode(bytes.NewReader(out))
 	if err != nil {
