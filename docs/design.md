@@ -36,6 +36,8 @@ again.
 - **Limits.** A frame taller than 8192 pixels (at 160 wide) and an image of more than
   268 million pixels (`Hasher.MaxPixels`) are refused. Stash has no limit, and a file of a few kilobytes
   can ask for gigabytes: a pixel takes up to 16 bytes.
+- **`%d` in an image's name.** ffmpeg takes `a%d.avif` for a numbered series and reads
+  `a1.avif`, in Stash as well. It concerns only images Go does not read.
 - **Processors.** On arm64 floats can differ in the last place, as they do between two
   Stash servers. A bit flips only when a value lies on the edge.
 
@@ -57,7 +59,14 @@ of these, so use `ChunkLen`.
 
 ## Duplicates
 
-`phash.Duplicates` gives the groups Stash's duplicate checker does, in the same order.
+`phash.Duplicates` groups as the function in Stash that looks for duplicates does, in
+the order of the items. Stash passes them the largest file first and sorts the groups by path.
+
+At distance 0 Stash asks its database instead, which finds fewer: it compares each file
+only with the longest of the same hash, leaves out those of unknown length, and gives one
+group for a hash. Of four files with one hash that last 100, 100, 500 and 500 seconds
+Stash shows the last two, `Duplicates` both pairs.
+
 Its levels are 0, 4, 8 and 10 bits. Groups are chains, so with a large distance two
 members can have little in common. Ten thousand files take about a twentieth of a
 second, and ten times as many a hundred times as long.
