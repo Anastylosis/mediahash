@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/iotest"
 
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
@@ -143,6 +144,16 @@ func TestReader_NoPixels(t *testing.T) {
 		binary.LittleEndian.PutUint32(img[at:], 0)
 		if got, err := new(Hasher).Reader(bytes.NewReader(img)); err == nil {
 			t.Errorf("an image without pixels has the hash %s", got.Hex())
+		}
+	}
+}
+
+func TestReader_ReadError(t *testing.T) {
+	broken := errors.New("connection reset")
+	for _, start := range []string{"", "\x89PNG"} {
+		r := io.MultiReader(bytes.NewReader([]byte(start)), iotest.ErrReader(broken))
+		if _, err := new(Hasher).Reader(r); !errors.Is(err, broken) || errors.Is(err, ErrFormat) {
+			t.Errorf("after %q: %v", start, err)
 		}
 	}
 }

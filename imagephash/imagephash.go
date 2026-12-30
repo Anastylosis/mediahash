@@ -76,8 +76,12 @@ var decoders = []struct {
 // Reader hashes the image r holds, or returns ErrFormat for a kind only ffmpeg reads.
 func (h *Hasher) Reader(r io.Reader) (phash.Hash, error) {
 	br := bufio.NewReader(r)
+	var failed error
 	for _, d := range decoders {
 		head, err := br.Peek(len(d.magic))
+		if err != nil && !errors.Is(err, io.EOF) && failed == nil {
+			failed = err
+		}
 		if err != nil || !matches(d.magic, head) {
 			continue
 		}
@@ -95,6 +99,9 @@ func (h *Hasher) Reader(r io.Reader) (phash.Hash, error) {
 			return 0, fmt.Errorf("imagephash: %w", err)
 		}
 		return hash(img)
+	}
+	if failed != nil {
+		return 0, fmt.Errorf("imagephash: %w", failed)
 	}
 	return 0, ErrFormat
 }
