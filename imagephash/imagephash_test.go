@@ -119,3 +119,17 @@ func TestFile_ThroughFFmpeg(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestReader_NoPixels(t *testing.T) {
+	var b bytes.Buffer
+	if err := bmp.Encode(&b, picture()); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []int{18, 22} { // width, height
+		img := bytes.Clone(b.Bytes())
+		binary.LittleEndian.PutUint32(img[at:], 0)
+		if got, err := new(Hasher).Reader(bytes.NewReader(img)); err == nil {
+			t.Errorf("an image without pixels has the hash %s", got.Hex())
+		}
+	}
+}

@@ -134,6 +134,10 @@ func ffmpegArgs(input string) []string {
 }
 
 func hash(img image.Image) (phash.Hash, error) {
+	if img.Bounds().Empty() {
+		// goimagehash would hash what the image before it left in memory.
+		return 0, errors.New("imagephash: image without pixels")
+	}
 	h, err := goimagehash.PerceptionHash(img)
 	if err != nil {
 		return 0, fmt.Errorf("imagephash: %w", err)
