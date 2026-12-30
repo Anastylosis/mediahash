@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -21,7 +23,22 @@ const waitDelay = 2 * time.Second
 
 // Input makes a path safe to hand to ffmpeg. Relative ones can look like an
 // option ("-a.mp4") or a protocol ("a:b.mp4"); Stash only passes absolute ones.
-func Input(path string) (string, error) { return filepath.Abs(path) }
+//
+// The path is not cleaned: "link/../a.mp4" is another file than "a.mp4" when link
+// is a symlink. Windows cleans every path itself.
+func Input(path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return path, nil
+	}
+	if runtime.GOOS == "windows" {
+		return filepath.Abs(path)
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return wd + "/" + path, nil
+}
 
 // Run returns what the program writes to stdout, at most limit bytes. When ctx
 // ends first the error is the context's.

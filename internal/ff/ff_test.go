@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -57,5 +60,34 @@ func TestCapped_KeepsTheStart(t *testing.T) {
 	}
 	if !bytes.Equal(c.buf.Bytes(), []byte("abcde")) {
 		t.Errorf("%q", c.buf.Bytes())
+	}
+}
+
+func TestInput_KeepsWhatASymlinkMeans(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cleans the path itself")
+	}
+	dir := t.TempDir()
+	for path, content := range map[string]string{"real/a.mp4": "meant", "a.mp4": "other"} {
+		path = filepath.Join(dir, path)
+		if err := os.MkdirAll(filepath.Join(filepath.Dir(path), "sub"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, "real", "sub"), filepath.Join(dir, "link")); err != nil {
+		t.Skip(err)
+	}
+	t.Chdir(dir)
+	for _, path := range []string{"link/../a.mp4", dir + "/link/../a.mp4", "./link/../a.mp4"} {
+		in, err := Input(path)
+		if err != nil || !filepath.IsAbs(in) {
+			t.Fatalf("%q, %v", in, err)
+		}
+		if got, err := os.ReadFile(in); err != nil || string(got) != "meant" {
+			t.Errorf("%s reads %q, %v", path, got, err)
+		}
 	}
 }
