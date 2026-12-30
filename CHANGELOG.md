@@ -4,6 +4,23 @@ What changed in each release of mediahash, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v0.3.1 (2026-12-30) — two wrong hashes, and MIT
+
+No correct hash has changed, and the API is the same.
+
+- **Fixed: wrong hash without an error.** An image without pixels, such as a broken bmp
+  of 0 by 0, got a hash made from the image before it. It is an error now
+- **Fixed: hash of another file.** A path with `..` after a symlink (`link/../a.mp4`) gave
+  the video hash of a different file than the oshash
+- `Fingerprinter.Video` keeps the duration when only the frames fail
+- `imagephash`: `MaxPixels` counted bytes instead of pixels for images read by
+  ffmpeg, and a very large value refused them all
+- `imagephash`: an error while reading is returned as such, no longer as `ErrFormat`
+- An ffmpeg wrapper script that leaves a child process behind no longer fails the frame
+- `phash.Duplicates` is faster, and many files with one hash no longer take memory by the
+  square of their number: 5,000 took over a gigabyte
+- The license is MIT. Releases up to v0.3.0 stay under the GPL
+
 ## v0.3.0 (2026-12-23) — all fingerprints in one call
 
 - `mediahash.Fingerprinter`: `Video` and `Image` give the oshash, MD5 and perceptual
