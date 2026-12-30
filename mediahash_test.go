@@ -59,6 +59,16 @@ func TestVideo_Partly(t *testing.T) {
 	if !errors.Is(err, exec.ErrNotFound) || got.OSHash == "" || got.MD5 == "" || got.PHash != nil || got.Size != 100 {
 		t.Errorf("%+v, %v", got, err)
 	}
+	if _, err := exec.LookPath("ffprobe"); err == nil {
+		clip := filepath.Join(t.TempDir(), "clip.mkv")
+		if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=160x120:rate=10", clip).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		f := &Fingerprinter{VideoHasher: videophash.Hasher{FFmpeg: "no-such-ffmpeg"}}
+		if got, err := f.Video(context.Background(), clip); !errors.Is(err, exec.ErrNotFound) || got.Duration != 2 || got.PHash != nil {
+			t.Errorf("no frames: %+v, %v", got, err)
+		}
+	}
 	got, err = f.Video(context.Background(), write(t, "a.mp4", 3))
 	if !errors.Is(err, oshash.ErrTooSmall) || !errors.Is(err, exec.ErrNotFound) || got.OSHash != "" || got.MD5 == "" {
 		t.Errorf("%+v, %v", got, err)

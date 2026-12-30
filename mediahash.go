@@ -49,9 +49,11 @@ func (f *Fingerprinter) Video(ctx context.Context, path string) (Fingerprints, e
 	if f.VideoMD5 {
 		out.MD5, errs[1] = md5File(ctx, path)
 	}
-	r, err := f.VideoHasher.File(ctx, path)
-	if errs[2] = err; err == nil {
-		out.PHash, out.Duration = &r.Hash, r.Duration
+	if out.Duration, errs[2] = f.VideoHasher.Duration(ctx, path); errs[2] == nil {
+		var r videophash.Result
+		if r, errs[2] = f.VideoHasher.Generate(ctx, path, out.Duration); errs[2] == nil {
+			out.PHash = &r.Hash
+		}
 	}
 	return out, errors.Join(errs[:]...)
 }
