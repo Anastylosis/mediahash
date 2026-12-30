@@ -13,48 +13,58 @@ type Item struct {
 }
 
 // Duplicates groups the keys of items whose hashes are at most distance apart,
-// as Stash's duplicate checker does. Durations may differ by maxDurationDiff
-// seconds; an unknown one passes, and a negative maxDurationDiff ignores them.
+// as Stash's duplicate checker does; at distance 0 Stash finds fewer, see
+// docs/design.md. Durations may differ by maxDurationDiff seconds; an unknown one
+// passes, and a negative maxDurationDiff ignores them.
 //
 // Groups are chains: A and C may be further apart than distance when B is near
 // both. The time taken grows with the square of the number of items.
 func Duplicates(items []Item, distance int, maxDurationDiff float64) [][]string {
-	near := make([][]int, len(items))
-	for i, a := range items {
-		for j := i + 1; j < len(items); j++ {
-			b := items[j]
-			if Distance(a.Hash, b.Hash) > distance || a.Key == b.Key {
+	// next is the first item from start on that is near items[at] and not seen.
+	seen := make([]bool, len(items))
+	next := func(at, start int) int {
+		a := items[at]
+		for i := start; i < len(items); i++ {
+			b := &items[i]
+			if Distance(a.Hash, b.Hash) > distance || seen[i] || a.Key == b.Key {
 				continue
 			}
 			if maxDurationDiff >= 0 && a.Duration > 0 && b.Duration > 0 && math.Abs(a.Duration-b.Duration) > maxDurationDiff {
 				continue
 			}
-			near[i], near[j] = append(near[i], j), append(near[j], i)
+			return i
 		}
+		return len(items)
 	}
 
+	// Each group is walked depth first. A step remembers how far it has looked
+	// instead of listing its neighbours: many equal hashes make those lists huge.
+	type step struct{ at, from int }
 	var groups [][]string
-	seen := make([]bool, len(items))
-	for i := range items {
-		if seen[i] || len(near[i]) == 0 {
+	for first := range items {
+		if seen[first] {
 			continue
 		}
-		var keys []string
-		listed := map[string]bool{}
-		for todo := []int{i}; len(todo) > 0; {
-			at := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			if seen[at] {
+		seen[first] = true
+		if next(first, first+1) == len(items) { // all before it are seen
+			continue
+		}
+		keys, listed := []string{items[first].Key}, map[string]bool{items[first].Key: true}
+		path := []step{{first, first + 1}}
+		for len(path) > 0 {
+			s := &path[len(path)-1]
+			i := next(s.at, s.from)
+			if i == len(items) {
+				path = path[:len(path)-1]
 				continue
 			}
-			seen[at] = true
-			if key := items[at].Key; !listed[key] {
+			s.from = i + 1
+			seen[i] = true
+			if key := items[i].Key; !listed[key] {
 				listed[key] = true
 				keys = append(keys, key)
 			}
-			for k := len(near[at]) - 1; k >= 0; k-- {
-				todo = append(todo, near[at][k])
-			}
+			path = append(path, step{i, first + 1})
 		}
 		groups = append(groups, keys)
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math/rand"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -92,5 +93,23 @@ func BenchmarkDuplicates(b *testing.B) {
 	}
 	for b.Loop() {
 		Duplicates(items, MediumAccuracy, 1)
+	}
+}
+
+// Black videos all have one hash. Their pairs must not be kept.
+func TestDuplicates_ManyEqual(t *testing.T) {
+	items := make([]Item, 3000)
+	for i := range items {
+		items[i] = Item{Key: string(rune('a' + i))}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got := Duplicates(items, 0, 1)
+	runtime.ReadMemStats(&after)
+	if len(got) != 1 || len(got[0]) != len(items) || got[0][2999] != items[2999].Key {
+		t.Errorf("%d groups", len(got))
+	}
+	if used := after.TotalAlloc - before.TotalAlloc; used > 10<<20 {
+		t.Errorf("%d MiB for %d items", used>>20, len(items))
 	}
 }
