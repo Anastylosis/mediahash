@@ -49,6 +49,9 @@ func Run(ctx context.Context, limit int, program string, args ...string) ([]byte
 	stdout, stderr := &capped{limit: limit}, &capped{limit: 64 << 10, drop: true}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the program ended well, a child of a wrapper script lives on
+	}
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()

@@ -91,3 +91,10 @@ func TestInput_KeepsWhatASymlinkMeans(t *testing.T) {
 		}
 	}
 }
+
+func TestRun_KeepsTheOutputOfAWrapperWithAChild(t *testing.T) {
+	out, err := Run(context.Background(), 100, shell(t), "-c", "sleep 15 & echo done")
+	if err != nil || strings.TrimSpace(string(out)) != "done" {
+		t.Errorf("%q, %v", out, err)
+	}
+}
