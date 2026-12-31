@@ -3,7 +3,7 @@
 [![CI](https://github.com/Anastylosis/mediahash/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/mediahash/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Anastylosis/mediahash/branch/master/graph/badge.svg)](https://codecov.io/gh/Anastylosis/mediahash)
 [![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/mediahash.svg)](https://pkg.go.dev/github.com/Anastylosis/mediahash)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/mediahash)](https://goreportcard.com/report/github.com/Anastylosis/mediahash)
+[![Release](https://img.shields.io/github/v/release/Anastylosis/mediahash)](https://github.com/Anastylosis/mediahash/releases/latest)
 
 Fingerprints for video and image files, computed the way
 [Stash](https://stashapp.cc) computes them: the same bits, without importing the
@@ -109,10 +109,10 @@ Two cases are worth knowing before you call a difference a bug, and both are in
 copied from another file. How to check your own library is in
 [docs/testing.md](docs/testing.md).
 
-## Status
+## Dependencies
 
-Before 1.0: the Go API may still change between minor versions. The hashes follow
-Stash, and the table above says which one. Tested on amd64 and arm64.
+`github.com/corona10/goimagehash`, the hash Stash uses, and `golang.org/x/image`
+for bmp, tiff and webp.
 
 ## Documentation
 
@@ -124,10 +124,10 @@ Stash, and the table above says which one. Tested on amd64 and arm64.
 - [CHANGELOG.md](CHANGELOG.md) — what changed in each release
 - [CONTRIBUTING.md](CONTRIBUTING.md) — the one rule, and cutting a release
 
-## Dependencies
+## Status
 
-`github.com/corona10/goimagehash`, the hash Stash uses, and `golang.org/x/image`
-for bmp, tiff and webp.
+Before 1.0: the Go API may still change between minor versions. The hashes follow
+Stash, and the table above says which one. Tested on amd64 and arm64.
 
 ## License
 
